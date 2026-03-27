@@ -1,0 +1,148 @@
+version: '3.9'
+
+# ── Production-Ready Deployment ───────────────────────────────────
+# Usage:
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Assumes:
+# - RDS PostgreSQL (or external managed DB)
+# - ElastiCache Redis (or external managed cache)
+# - Judge0 Cloud or self-hosted Judge0
+# - Environment variables injected via .env.prod
+#
+# For AWS ECS, use CloudFormation / Terraform instead of docker-compose.
+
+services:
+  # ── API Server (production image) ──────────────────────────────────
+  api:
+    image: codegate:latest
+    # or: ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/codegate:latest
+    container_name: codegate-api
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    environment:
+      NODE_ENV: production
+      # Override container service names with external endpoints
+      # DATABASE_URL: (from .env.prod)
+      # REDIS_URL: (from .env.prod)
+      # JUDGE0_URL: (from .env.prod)
+    ports:
+      - "3000:3000"
+    depends_on:
+      # If using Docker for DB (not recommended for prod), wait for it:
+      # postgres:
+      #   condition: service_healthy
+      - redis
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - codegate-net
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Notification Worker (separate from API) ───────────────────────
+  worker:
+    image: codegate:latest
+    container_name: codegate-worker
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    environment:
+      NODE_ENV: production
+    command: node -e "require('./dist/queues/workers/notification.worker')"
+    depends_on:
+      - redis
+    networks:
+      - codegate-net
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Redis (for local testing; use ElastiCache in production) ───────
+  # OPTIONAL: Comment out if using AWS ElastiCache
+  redis:
+    image: redis:7-alpine
+    container_name: codegate-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_prod:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codegate-net
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  # ── PostgreSQL (for local testing; use RDS in production) ──────────
+  # OPTIONAL: Comment out if using AWS RDS
+  postgres:
+    image: postgres:15-alpine
+    container_name: codegate-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: codegate
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+      # Backup script (optional)
+      - ./scripts/backup.sh:/docker-entrypoint-initdb.d/backup.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codegate-net
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+volumes:
+  pgdata_prod:
+  redis_prod:
+
+networks:
+  codegate-net:
+    driver: bridge

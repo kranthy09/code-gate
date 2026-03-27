@@ -1,0 +1,154 @@
+version: '3.9'
+
+# ── Complete Development Stack ─────────────────────────────────────
+# Run: docker compose -f docker-compose.dev.yml up -d
+# This starts all services with hot-reload and debugging support.
+
+services:
+  # ── PostgreSQL 15 ────────────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: codegate-postgres
+    environment:
+      POSTGRES_DB: codegate
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codegate-net
+
+  # ── Redis 7 ──────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: codegate-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_dev:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codegate-net
+
+  # ── Piston API Server (lightweight code execution) ──────────────────
+  piston:
+    image: ghcr.io/engineer-man/piston:latest
+    container_name: codegate-piston
+    ports:
+      - "2000:2000"
+    environment:
+      LOG_LEVEL: info
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:2000/api/v1/languages"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - codegate-net
+
+  # ── Backend Server (Fastify + Node.js) ───────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    container_name: codegate-backend
+    ports:
+      - "3000:3000"
+      - "9229:9229"  # Node.js debugger
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/codegate
+      REDIS_URL: redis://redis:6379
+      JUDGE0_URL: http://piston:2000
+      JWT_SECRET: change-this-to-a-random-256bit-secret-before-production
+      JWT_EXPIRES_IN: 8h
+      PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      piston:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src
+      - ./prisma:/app/prisma
+      - /app/node_modules
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codegate-net
+
+  # ── Frontend Server (React + Vite) ────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      target: dev
+    container_name: codegate-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      NODE_ENV: development
+      VITE_API_URL: http://localhost:3000
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - /app/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5173"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - codegate-net
+
+  # ── Adminer (Database GUI) ───────────────────────────────────────────
+  adminer:
+    image: adminer:latest
+    container_name: adminer
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    networks:
+      - codegate-net
+
+  # ── Redis Commander (Redis GUI) ──────────────────────────────────────
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: redis-commander
+    ports:
+      - "8081:8081"
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    depends_on:
+      - redis
+    networks:
+      - codegate-net
+
+volumes:
+  pgdata_dev:
+  redis_dev:
+
+networks:
+  codegate-net:
+    driver: bridge

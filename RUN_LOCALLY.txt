@@ -1,0 +1,280 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                    CodeGate Local Development Setup                         ║
+║                                                                              ║
+║  🚀 Complete Interview Management Platform                                  ║
+║  77+ API Endpoints | PostgreSQL | Redis | Judge0 | BullMQ                  ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+
+██████ QUICK START (3 commands)
+──────────────────────────────────────────────────────────────────────────────
+
+1️⃣  Start Infrastructure Services (PostgreSQL, Redis, Judge0)
+    
+    docker compose -f docker-compose.dev.yml up -d
+    
+    ✓ This starts:
+      • PostgreSQL 15 (database)
+      • Redis 7 (queue & cache)
+      • Judge0 (code execution)
+      • Adminer (PostgreSQL GUI on :8080)
+      • Redis Commander (Redis GUI on :8081)
+
+
+2️⃣  Initialize Database & Seed Data
+    
+    npx prisma migrate dev
+    npm run db:seed
+    
+    ✓ This creates:
+      • All tables & schema
+      • Admin user: admin@codegate.io / Admin@1234
+      • Sample data for testing
+
+
+3️⃣  Start CodeGate Server
+    
+    npm run dev
+    
+    ✓ Server starts on: http://localhost:3000
+    ✓ API Docs on: http://localhost:3000/docs
+    ✓ Logs show worker initialization
+
+
+──────────────────────────────────────────────────────────────────────────────
+🧪 VERIFY IT WORKS
+──────────────────────────────────────────────────────────────────────────────
+
+Check health:
+  curl http://localhost:3000/health | jq .
+
+View API docs:
+  • Open: http://localhost:3000/docs
+  • Try endpoints in Swagger UI
+
+Run automated test:
+  ./test-api.sh
+  
+  This test will:
+  ✓ Login as admin
+  ✓ Create template, role, skill
+  ✓ Register candidate & create application
+  ✓ Schedule interview session
+  ✓ Submit evaluations & decisions
+  ✓ Compute scorecard
+  ✓ Check notification log
+  ✓ View audit trail
+
+
+──────────────────────────────────────────────────────────────────────────────
+🌐 SERVICE ENDPOINTS
+──────────────────────────────────────────────────────────────────────────────
+
+Service                URL                          Purpose
+─────────────────────────────────────────────────────────────────────────────
+CodeGate API           http://localhost:3000        Main server
+API Docs               http://localhost:3000/docs   Try endpoints here
+Health Check           http://localhost:3000/health Server status
+
+PostgreSQL Database    localhost:5432               User: postgres / postgres
+PostgreSQL GUI         http://localhost:8080        Visual database editor
+Prisma Studio         Run: npx prisma studio       http://localhost:5555
+
+Redis Cache            localhost:6379               BullMQ queue, caching
+Redis GUI              http://localhost:8081        View queues & keys
+
+Judge0 Code Exec       http://localhost:2358        Execute code
+─────────────────────────────────────────────────────────────────────────────
+
+
+──────────────────────────────────────────────────────────────────────────────
+📋 MANUAL API TESTING (Optional)
+──────────────────────────────────────────────────────────────────────────────
+
+# Get token
+TOKEN=$(curl -s -X POST http://localhost:3000/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@codegate.io","password":"Admin@1234"}' | jq -r .token)
+
+echo "Token: $TOKEN"
+
+# Create skill
+curl -s -X POST http://localhost:3000/v1/skills \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Go","domain":"ALGORITHMS"}' | jq .
+
+# List all endpoints
+curl http://localhost:3000/docs
+
+
+──────────────────────────────────────────────────────────────────────────────
+🗂️ DATABASE OPERATIONS
+──────────────────────────────────────────────────────────────────────────────
+
+View database GUI:
+  http://localhost:8080
+  • User: postgres
+  • Password: postgres
+  • Database: codegate
+
+Prisma visual editor:
+  npx prisma studio
+  Opens on http://localhost:5555
+
+PostgreSQL command line:
+  docker exec -it codegate-postgres psql -U postgres -d codegate
+  
+  Useful commands:
+  \dt                          -- List all tables
+  SELECT * FROM "User";        -- View users
+  SELECT * FROM "CommunicationLog"; -- View notifications
+  \q                           -- Exit
+
+
+──────────────────────────────────────────────────────────────────────────────
+📊 MONITORING & DEBUGGING
+──────────────────────────────────────────────────────────────────────────────
+
+View Docker service logs:
+  docker compose -f docker-compose.dev.yml logs -f
+
+Watch specific service:
+  docker compose -f docker-compose.dev.yml logs -f postgres
+  docker compose -f docker-compose.dev.yml logs -f redis
+  docker compose -f docker-compose.dev.yml logs -f judge0-server
+
+Check service health:
+  docker compose -f docker-compose.dev.yml ps
+  # All should show "healthy" ✓
+
+Monitor Redis queue:
+  docker exec -it codegate-redis redis-cli
+  > KEYS *                         -- List all keys
+  > LRANGE bull:codegate:* 0 -1   -- View job queue
+
+
+──────────────────────────────────────────────────────────────────────────────
+🛑 STOP & CLEANUP
+──────────────────────────────────────────────────────────────────────────────
+
+Stop all services (keep data):
+  docker compose -f docker-compose.dev.yml down
+
+Stop and delete all data:
+  docker compose -f docker-compose.dev.yml down -v
+
+Stop server only:
+  Ctrl+C  (in the terminal where npm run dev is running)
+
+Remove Docker images:
+  docker rmi codegate:dev codegate:prod
+
+
+──────────────────────────────────────────────────────────────────────────────
+🔧 TROUBLESHOOTING
+──────────────────────────────────────────────────────────────────────────────
+
+"Connection refused" or "Cannot connect to database"
+  → Wait 30 seconds for services to start
+  → Check: docker compose -f docker-compose.dev.yml ps
+  → All should show "healthy"
+
+"Port 3000 already in use"
+  → Find: lsof -i :3000
+  → Kill: kill -9 <PID>
+  → Or use different port: PORT=3001 npm run dev
+
+"Database error"
+  → Recreate: docker compose -f docker-compose.dev.yml down -v
+  → Restart: docker compose -f docker-compose.dev.yml up -d postgres
+  → Reinit: npx prisma migrate dev && npm run db:seed
+
+"Judge0 not responding"
+  → Check: curl http://localhost:2358/api/statuses
+  → Logs: docker compose -f docker-compose.dev.yml logs judge0-server
+  → Restart: docker compose -f docker-compose.dev.yml restart judge0-server
+
+"Redis connection refused"
+  → Test: docker exec -it codegate-redis redis-cli ping
+  → Should return: PONG
+  → Restart: docker compose -f docker-compose.dev.yml restart redis
+
+Can't authenticate
+  → Default: admin@codegate.io / Admin@1234
+  → Reseed: npm run db:seed
+
+
+──────────────────────────────────────────────────────────────────────────────
+📖 DETAILED GUIDES
+──────────────────────────────────────────────────────────────────────────────
+
+For more information, see:
+  • QUICK_START.md          -- Fast reference & common commands
+  • DOCKER_LOCAL_SETUP.md   -- Comprehensive setup guide
+  • README.md               -- Project overview
+  • src/app.ts              -- Route registration
+  • .env                    -- Environment variables
+
+
+──────────────────────────────────────────────────────────────────────────────
+🎯 SYSTEM ARCHITECTURE
+──────────────────────────────────────────────────────────────────────────────
+
+┌─────────────────────────────────────────────────────────────────────┐
+│  Frontend (You'll build next)                                        │
+│  React/TypeScript | Monaco Editor | Excalidraw                      │
+└─────────────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────────────┐
+│  CodeGate API (http://localhost:3000)                               │
+│  Fastify | TypeScript | 77+ endpoints | Swagger docs               │
+│  • Auth (JWT)                    • Skills, Roles, Templates        │
+│  • Candidates & Applications     • Sessions & Evaluations          │
+│  • Take-Home Assignments         • Weighted Scoring                │
+│  • Code Submission & Judge0      • Notifications & BullMQ          │
+│  • Whiteboard Snapshots          • Communication Audit Log         │
+└─────────────────────────────────────────────────────────────────────┘
+  ↓                 ↓                  ↓                   ↓
+┌─────────┐   ┌──────────┐      ┌──────────┐      ┌────────────┐
+│PostgreSQL│  │ Redis    │      │ Judge0   │      │ File Store │
+│ Database │  │ BullMQ   │      │ Compiler │      │ (S3/GCS)   │
+│          │  │ Queue    │      │ Executor │      │            │
+└─────────┘   └──────────┘      └──────────┘      └────────────┘
+
+
+──────────────────────────────────────────────────────────────────────────────
+📦 INCLUDED TECHNOLOGIES
+──────────────────────────────────────────────────────────────────────────────
+
+Backend:
+  ✓ Fastify (web framework)
+  ✓ TypeScript (type safety)
+  ✓ Prisma (ORM)
+  ✓ JWT (authentication)
+  ✓ Zod (validation)
+  ✓ BullMQ (job queue)
+  ✓ PostgreSQL (database)
+  ✓ Redis (cache & queue)
+
+Code Execution:
+  ✓ Judge0 API (10+ languages)
+  ✓ Sandboxed execution
+  ✓ Test case validation
+
+Features:
+  ✓ Role-based access control
+  ✓ Multi-stage interview workflow
+  ✓ Live code execution
+  ✓ Collaborative whiteboard
+  ✓ Automated notifications
+  ✓ Complete audit trails
+  ✓ Weighted scoring engine
+  ✓ Swagger API documentation
+
+
+──────────────────────────────────────────────────────────────────────────────
+
+Questions? See DOCKER_LOCAL_SETUP.md for comprehensive guide.
+Ready to build? Start with: docker compose -f docker-compose.dev.yml up -d
+

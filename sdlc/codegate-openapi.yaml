@@ -1,0 +1,2865 @@
+openapi: 3.1.0
+info:
+  title: CodeGate API
+  version: 1.0.0
+  description: |
+    Technical interview process management platform.
+    Multi-tenant: every request is scoped to a company via the `X-Company-ID` header or JWT claim.
+
+servers:
+  - url: https://api.codegate.io/v1
+    description: Production
+  - url: http://localhost:3000/v1
+    description: Local development
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Companies
+    description: Tenant management
+  - name: Roles
+    description: Job roles and required skills
+  - name: Templates
+    description: Interview templates and stage configuration
+  - name: Skills
+    description: Skill taxonomy
+  - name: Questions
+    description: Question bank per stage
+  - name: Candidates
+    description: Candidate profiles
+  - name: Applications
+    description: Application lifecycle and state machine
+  - name: Documents
+    description: Resume, cover letter, take-home uploads
+  - name: Sessions
+    description: Scheduled interview sessions
+  - name: Panel
+    description: Multi-interviewer panel per session
+  - name: Evaluations
+    description: Per-question evaluations by interviewers
+  - name: Decisions
+    description: Stage-level pass/fail decisions
+  - name: TakeHome
+    description: Take-home assignment lifecycle
+  - name: Scorecards
+    description: Aggregate scoring and recommendation
+  - name: Interviewers
+    description: Interviewer profiles and availability
+  - name: Notifications
+    description: Communication logs
+  - name: CodeEditor
+    description: Code execution (Judge0), test cases, whiteboard (Excalidraw)
+
+# ──────────────────────────────────────────────────────────────
+# PATHS
+# ──────────────────────────────────────────────────────────────
+paths:
+
+  # ── Companies ────────────────────────────────────────────────
+  /companies:
+    post:
+      tags: [Companies]
+      summary: Create a company (tenant)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyCreate'
+      responses:
+        '201':
+          description: Company created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /companies/{companyId}:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+    get:
+      tags: [Companies]
+      summary: Get company
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: OK
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Companies]
+      summary: Update company settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyUpdate'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: OK
+
+  # ── Skills ───────────────────────────────────────────────────
+  /companies/{companyId}/skills:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+    get:
+      tags: [Skills]
+      summary: List all skills for a company
+      parameters:
+        - name: domain
+          in: query
+          schema:
+            $ref: '#/components/schemas/SkillDomain'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Skill'
+    post:
+      tags: [Skills]
+      summary: Create a skill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+
+  /companies/{companyId}/skills/{skillId}:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/skillId'
+    get:
+      tags: [Skills]
+      summary: Get skill
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+    delete:
+      tags: [Skills]
+      summary: Delete skill
+      responses:
+        '204':
+          description: Deleted
+
+  # ── Roles ─────────────────────────────────────────────────────
+  /companies/{companyId}/roles:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+    get:
+      tags: [Roles]
+      summary: List roles
+      parameters:
+        - name: department
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/RoleStatus'
+        - name: level
+          in: query
+          schema:
+            $ref: '#/components/schemas/RoleLevel'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Role'
+    post:
+      tags: [Roles]
+      summary: Create a role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+
+  /companies/{companyId}/roles/{roleId}:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/roleId'
+    get:
+      tags: [Roles]
+      summary: Get role with template and required skills
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleDetail'
+    patch:
+      tags: [Roles]
+      summary: Update role (status, title, template assignment)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+    delete:
+      tags: [Roles]
+      summary: Archive role (sets status to CLOSED)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+
+  /companies/{companyId}/roles/{roleId}/skills:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/roleId'
+    get:
+      tags: [Roles]
+      summary: List skills required for role
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoleSkill'
+    put:
+      tags: [Roles]
+      summary: Replace role skills (full replace)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                skills:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/RoleSkillInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoleSkill'
+
+  # ── Interview Templates ───────────────────────────────────────
+  /companies/{companyId}/templates:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+    get:
+      tags: [Templates]
+      summary: List interview templates
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterviewTemplate'
+    post:
+      tags: [Templates]
+      summary: Create a template (optionally clone from existing)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterviewTemplate'
+
+  /companies/{companyId}/templates/{templateId}:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/templateId'
+    get:
+      tags: [Templates]
+      summary: Get template with all stages
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateDetail'
+    patch:
+      tags: [Templates]
+      summary: Update template metadata
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterviewTemplate'
+
+  # ── Stages ────────────────────────────────────────────────────
+  /companies/{companyId}/templates/{templateId}/stages:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/templateId'
+    get:
+      tags: [Templates]
+      summary: List stages in order
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Stage'
+    post:
+      tags: [Templates]
+      summary: Add a stage to template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stage'
+
+  /companies/{companyId}/templates/{templateId}/stages/{stageId}:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/templateId'
+      - $ref: '#/components/parameters/stageId'
+    get:
+      tags: [Templates]
+      summary: Get stage with skills and rubric
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageDetail'
+    patch:
+      tags: [Templates]
+      summary: Update stage (rubric, thresholds, reorder)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stage'
+    delete:
+      tags: [Templates]
+      summary: Remove stage (triggers reorder of siblings)
+      responses:
+        '204':
+          description: Deleted
+
+  /companies/{companyId}/templates/{templateId}/stages/reorder:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/templateId'
+    put:
+      tags: [Templates]
+      summary: Reorder all stages in one atomic operation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order]
+              properties:
+                order:
+                  type: array
+                  description: Ordered list of stage IDs
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: OK — all stages returned in new order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Stage'
+
+  # ── Question Bank ─────────────────────────────────────────────
+  /stages/{stageId}/questions:
+    parameters:
+      - $ref: '#/components/parameters/stageId'
+    get:
+      tags: [Questions]
+      summary: List questions for a stage
+      parameters:
+        - name: difficulty
+          in: query
+          schema:
+            $ref: '#/components/schemas/Difficulty'
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Question'
+    post:
+      tags: [Questions]
+      summary: Add a question to stage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+
+  /stages/{stageId}/questions/{questionId}:
+    parameters:
+      - $ref: '#/components/parameters/stageId'
+      - $ref: '#/components/parameters/questionId'
+    patch:
+      tags: [Questions]
+      summary: Update question
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+    delete:
+      tags: [Questions]
+      summary: Deactivate question (soft delete)
+      responses:
+        '200':
+          description: Deactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Question'
+
+  # ── Interviewers ──────────────────────────────────────────────
+  /companies/{companyId}/interviewers:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+    get:
+      tags: [Interviewers]
+      summary: List interviewers
+      parameters:
+        - name: expertise
+          in: query
+          schema:
+            type: string
+          description: Filter by skill/expertise tag
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Interviewer'
+    post:
+      tags: [Interviewers]
+      summary: Create interviewer profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterviewerCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interviewer'
+
+  /companies/{companyId}/interviewers/{interviewerId}:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/interviewerId'
+    get:
+      tags: [Interviewers]
+      summary: Get interviewer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interviewer'
+    patch:
+      tags: [Interviewers]
+      summary: Update interviewer (expertise, role, active status)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterviewerUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interviewer'
+
+  /companies/{companyId}/interviewers/{interviewerId}/availability:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+      - $ref: '#/components/parameters/interviewerId'
+    get:
+      tags: [Interviewers]
+      summary: Check interviewer availability for a time window
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityResult'
+
+  /companies/{companyId}/interviewers/suggest:
+    parameters:
+      - $ref: '#/components/parameters/companyId'
+    post:
+      tags: [Interviewers]
+      summary: Suggest best-fit interviewers for a stage + time slot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterviewerSuggestRequest'
+      responses:
+        '200':
+          description: Ranked suggestions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterviewerSuggestion'
+
+  # ── Candidates ────────────────────────────────────────────────
+  /candidates:
+    post:
+      tags: [Candidates]
+      summary: Register a candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidate'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /candidates/{candidateId}:
+    parameters:
+      - $ref: '#/components/parameters/candidateId'
+    get:
+      tags: [Candidates]
+      summary: Get candidate profile
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidate'
+    patch:
+      tags: [Candidates]
+      summary: Update candidate profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Candidate'
+
+  /candidates/{candidateId}/applications:
+    parameters:
+      - $ref: '#/components/parameters/candidateId'
+    get:
+      tags: [Candidates]
+      summary: Get all applications for a candidate
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicationSummary'
+
+  # ── Applications ──────────────────────────────────────────────
+  /applications:
+    post:
+      tags: [Applications]
+      summary: Submit application (candidate applies to role)
+      description: |
+        Validates no active application exists for same (candidate_id, role_id).
+        Snapshots the role's active template stages at time of application.
+        Sets status=APPLIED, current_stage_index=0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreate'
+      responses:
+        '201':
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /applications/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    get:
+      tags: [Applications]
+      summary: Get application with current stage info and upcoming sessions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDetail'
+
+  /applications/{applicationId}/advance:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    post:
+      tags: [Applications]
+      summary: Advance candidate to next stage
+      description: |
+        Guards:
+        - Current stage session must be COMPLETED
+        - All panelists must have submitted evaluations
+        - At least one STAGE_DECISION with verdict YES or STRONG_YES must exist
+        - Aggregate score >= stage.pass_score_threshold (unless override present)
+        If next stage index >= total_stages, status transitions to OFFER_EXTENDED.
+      responses:
+        '200':
+          description: Advanced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /applications/{applicationId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    post:
+      tags: [Applications]
+      summary: Reject application at current stage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectRequest'
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+
+  /applications/{applicationId}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    post:
+      tags: [Applications]
+      summary: Candidate withdraws application
+      responses:
+        '200':
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+
+  /applications/{applicationId}/audit:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    get:
+      tags: [Applications]
+      summary: Get full audit trail for application
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditLog'
+
+  # ── Application Documents ─────────────────────────────────────
+  /applications/{applicationId}/documents:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    get:
+      tags: [Documents]
+      summary: List documents attached to application
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicationDocument'
+    post:
+      tags: [Documents]
+      summary: Attach a document to application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDocument'
+
+  /applications/{applicationId}/documents/{documentId}:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+      - $ref: '#/components/parameters/documentId'
+    delete:
+      tags: [Documents]
+      summary: Remove document
+      responses:
+        '204':
+          description: Deleted
+
+  # ── Interview Sessions ────────────────────────────────────────
+  /applications/{applicationId}/sessions:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    get:
+      tags: [Sessions]
+      summary: List all sessions for an application
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterviewSession'
+    post:
+      tags: [Sessions]
+      summary: Schedule a session for the current stage
+      description: |
+        Creates session for application.current_stage_index.
+        Validates no SCHEDULED or IN_PROGRESS session already exists for this stage.
+        Validates interviewer availability and no prior interviewer–candidate conflict.
+        Triggers calendar invite and confirmation email notification.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCreate'
+      responses:
+        '201':
+          description: Scheduled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterviewSession'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /sessions/{sessionId}:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    get:
+      tags: [Sessions]
+      summary: Get session with panel, stage, and assigned questions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetail'
+
+  /sessions/{sessionId}/start:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    post:
+      tags: [Sessions]
+      summary: Mark session as started (IN_PROGRESS)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterviewSession'
+
+  /sessions/{sessionId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    post:
+      tags: [Sessions]
+      summary: Mark session as completed
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recording_url:
+                  type: string
+                  format: uri
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterviewSession'
+
+  /sessions/{sessionId}/reschedule:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    post:
+      tags: [Sessions]
+      summary: Reschedule a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduled_at]
+              properties:
+                scheduled_at:
+                  type: string
+                  format: date-time
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Rescheduled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterviewSession'
+
+  # ── Session Panel ─────────────────────────────────────────────
+  /sessions/{sessionId}/panel:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    get:
+      tags: [Panel]
+      summary: Get panel members for session
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionPanel'
+    post:
+      tags: [Panel]
+      summary: Add an interviewer to the panel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PanelMemberAdd'
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionPanel'
+
+  /sessions/{sessionId}/panel/{interviewerId}:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+      - $ref: '#/components/parameters/interviewerId'
+    delete:
+      tags: [Panel]
+      summary: Remove an interviewer from the panel
+      responses:
+        '204':
+          description: Removed
+
+  # ── Evaluations ───────────────────────────────────────────────
+  /sessions/{sessionId}/evaluations:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    get:
+      tags: [Evaluations]
+      summary: List all evaluations for a session
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Evaluation'
+    post:
+      tags: [Evaluations]
+      summary: Submit evaluation for a question
+      description: |
+        One evaluation per (session_id, question_id, interviewer_id).
+        Returns 409 if already submitted — use PATCH to update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluationCreate'
+      responses:
+        '201':
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evaluation'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /sessions/{sessionId}/evaluations/{evaluationId}:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+      - $ref: '#/components/parameters/evaluationId'
+    patch:
+      tags: [Evaluations]
+      summary: Update evaluation (only before session COMPLETED)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluationUpdate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evaluation'
+
+  # ── Stage Decisions ───────────────────────────────────────────
+  /sessions/{sessionId}/decisions:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    get:
+      tags: [Decisions]
+      summary: Get all stage decisions for session
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StageDecision'
+    post:
+      tags: [Decisions]
+      summary: Submit a stage-level pass/fail decision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageDecisionCreate'
+      responses:
+        '201':
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageDecision'
+
+  /sessions/{sessionId}/decisions/{decisionId}/override:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+      - name: decisionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Decisions]
+      summary: Override a decision (hiring manager only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verdict, override_reason]
+              properties:
+                verdict:
+                  $ref: '#/components/schemas/Verdict'
+                override_reason:
+                  type: string
+      responses:
+        '200':
+          description: Overridden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageDecision'
+
+  # ── Take-Home Assignments ─────────────────────────────────────
+  /applications/{applicationId}/take-home:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    get:
+      tags: [TakeHome]
+      summary: Get take-home assignment for application
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TakeHomeAssignment'
+    post:
+      tags: [TakeHome]
+      summary: Send take-home assignment to candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TakeHomeCreate'
+      responses:
+        '201':
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TakeHomeAssignment'
+
+  /applications/{applicationId}/take-home/submit:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    post:
+      tags: [TakeHome]
+      summary: Candidate submits take-home solution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [submitted_url]
+              properties:
+                submitted_url:
+                  type: string
+                  format: uri
+      responses:
+        '200':
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TakeHomeAssignment'
+
+  /applications/{applicationId}/take-home/review:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    post:
+      tags: [TakeHome]
+      summary: Mark take-home as reviewed (by interviewer)
+      responses:
+        '200':
+          description: Reviewed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TakeHomeAssignment'
+
+  # ── Scorecards ────────────────────────────────────────────────
+  /applications/{applicationId}/scorecard:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    get:
+      tags: [Scorecards]
+      summary: Get aggregated scorecard across all completed stages
+      description: |
+        Computes:
+        - Weighted mean score per stage (score × stage weight)
+        - Overall aggregate_score
+        - Signal coverage per stage (observed / expected)
+        - Final recommendation enum derived from aggregate score thresholds
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scorecard'
+
+  # ── Notifications / Communication Log ─────────────────────────
+  /candidates/{candidateId}/communications:
+    parameters:
+      - $ref: '#/components/parameters/candidateId'
+    get:
+      tags: [Notifications]
+      summary: Get communication log for a candidate
+      parameters:
+        - name: application_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CommunicationLog'
+
+  /applications/{applicationId}/communications:
+    parameters:
+      - $ref: '#/components/parameters/applicationId'
+    post:
+      tags: [Notifications]
+      summary: Manually send a communication to candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommunicationCreate'
+      responses:
+        '201':
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunicationLog'
+
+  # ── Code Editor Module ────────────────────────────────────────
+
+  /stages/{stageId}/questions/{questionId}/test-cases:
+    parameters:
+      - $ref: '#/components/parameters/stageId'
+      - $ref: '#/components/parameters/questionId'
+    get:
+      tags: [CodeEditor]
+      summary: List test cases for a question
+      description: Hidden test cases only returned for HIRING_MANAGER and BAR_RAISER roles.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TestCase'
+    post:
+      tags: [CodeEditor]
+      summary: Add a test case to a question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestCaseCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestCase'
+
+  /stages/{stageId}/questions/{questionId}/test-cases/{testCaseId}:
+    parameters:
+      - $ref: '#/components/parameters/stageId'
+      - $ref: '#/components/parameters/questionId'
+      - name: testCaseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [CodeEditor]
+      summary: Delete a test case
+      responses:
+        '204':
+          description: Deleted
+
+  /sessions/{sessionId}/code-submissions:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    get:
+      tags: [CodeEditor]
+      summary: List all code submissions for a session
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CodeSubmission'
+    post:
+      tags: [CodeEditor]
+      summary: Submit code for execution against test cases
+      description: |
+        Sends code to Judge0 for execution.
+        Runs against all test cases (hidden included).
+        Returns submission with per-test results.
+        Blocked if session status is COMPLETED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeSubmissionCreate'
+      responses:
+        '201':
+          description: Submission created and executed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSubmission'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /sessions/{sessionId}/code-submissions/{submissionId}:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [CodeEditor]
+      summary: Get submission detail with per-test-case results
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSubmissionDetail'
+
+  /sessions/{sessionId}/whiteboard:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    get:
+      tags: [CodeEditor]
+      summary: Get latest whiteboard snapshot for session
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhiteboardSnapshot'
+    put:
+      tags: [CodeEditor]
+      summary: Save (upsert) whiteboard canvas state
+      description: Autosave endpoint — debounce on frontend, safe to call repeatedly.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [canvas_data]
+              properties:
+                canvas_data:
+                  type: object
+                  description: Excalidraw scene JSON
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhiteboardSnapshot'
+
+
+# ──────────────────────────────────────────────────────────────
+# COMPONENTS
+# ──────────────────────────────────────────────────────────────
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    companyId:
+      name: companyId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    roleId:
+      name: roleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    templateId:
+      name: templateId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    stageId:
+      name: stageId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    questionId:
+      name: questionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    skillId:
+      name: skillId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    candidateId:
+      name: candidateId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    applicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    sessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    interviewerId:
+      name: interviewerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    evaluationId:
+      name: evaluationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    documentId:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  # ── Enums ─────────────────────────────────────────────────────
+  schemas:
+
+    RoleStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, CLOSED, ON_HOLD]
+
+    RoleLevel:
+      type: string
+      enum: [INTERN, JUNIOR, MID, SENIOR, STAFF, PRINCIPAL, DIRECTOR]
+
+    ApplicationStatus:
+      type: string
+      enum: [APPLIED, SCREENING, IN_PROCESS, OFFER_EXTENDED, HIRED, REJECTED, WITHDRAWN]
+
+    StageType:
+      type: string
+      enum: [SCREENING, TECHNICAL_PHONE, DSA, SYSTEM_DESIGN, TAKE_HOME, BEHAVIORAL, CULTURE_FIT, BAR_RAISER]
+
+    SessionStatus:
+      type: string
+      enum: [SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, NO_SHOW]
+
+    Verdict:
+      type: string
+      enum: [STRONG_YES, YES, NO, STRONG_NO]
+
+    Recommendation:
+      type: string
+      enum: [STRONG_HIRE, HIRE, NO_HIRE, STRONG_NO_HIRE]
+
+    Difficulty:
+      type: string
+      enum: [EASY, MEDIUM, HARD]
+
+    SkillDomain:
+      type: string
+      enum: [ALGORITHMS, DATA_STRUCTURES, SYSTEM_DESIGN, DATABASES, NETWORKING, SECURITY, BEHAVIORAL, DOMAIN_SPECIFIC, OTHER]
+
+    PanelRole:
+      type: string
+      enum: [LEAD, SHADOW, OBSERVER]
+
+    InterviewerRole:
+      type: string
+      enum: [INTERVIEWER, HIRING_MANAGER, RECRUITER, BAR_RAISER]
+
+    DocumentType:
+      type: string
+      enum: [RESUME, COVER_LETTER, PORTFOLIO, TAKE_HOME, OTHER]
+
+    TakeHomeStatus:
+      type: string
+      enum: [SENT, SUBMITTED, REVIEWED, EXPIRED]
+
+    CommunicationType:
+      type: string
+      enum: [EMAIL, SMS, IN_APP]
+
+    CommunicationStatus:
+      type: string
+      enum: [PENDING, SENT, DELIVERED, FAILED]
+
+    PanelVerdictStrategy:
+      type: string
+      enum: [MAJORITY, LEAD_DECIDES, UNANIMOUS, ANY_YES]
+
+    StageTool:
+      type: string
+      enum: [NONE, CODE_EDITOR, WHITEBOARD, TAKE_HOME_UPLOAD]
+
+    ProgrammingLanguage:
+      type: string
+      enum: [PYTHON, JAVASCRIPT, TYPESCRIPT, JAVA, GO, CPP, C, RUST, KOTLIN, SWIFT]
+
+    CodeSubmissionStatus:
+      type: string
+      enum: [PENDING, RUNNING, ACCEPTED, WRONG_ANSWER, RUNTIME_ERROR, TIME_LIMIT, COMPILE_ERROR]
+
+    # ── Company ────────────────────────────────────────────────
+    Company:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        domain:
+          type: string
+        settings:
+          $ref: '#/components/schemas/CompanySettings'
+        created_at:
+          type: string
+          format: date-time
+
+    CompanySettings:
+      type: object
+      description: Configurable company-wide defaults
+      properties:
+        default_pass_threshold:
+          type: number
+          default: 3.5
+          description: Default score threshold (1–5) to pass a stage
+        allow_score_override:
+          type: boolean
+          default: true
+        timezone:
+          type: string
+          default: UTC
+        notification_email_from:
+          type: string
+          format: email
+
+    CompanyCreate:
+      type: object
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+        domain:
+          type: string
+        settings:
+          $ref: '#/components/schemas/CompanySettings'
+
+    CompanyUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        domain:
+          type: string
+        settings:
+          $ref: '#/components/schemas/CompanySettings'
+
+    # ── Skill ─────────────────────────────────────────────────
+    Skill:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        domain:
+          $ref: '#/components/schemas/SkillDomain'
+
+    SkillCreate:
+      type: object
+      required: [name, domain]
+      properties:
+        name:
+          type: string
+        domain:
+          $ref: '#/components/schemas/SkillDomain'
+
+    # ── Role ──────────────────────────────────────────────────
+    Role:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        template_id:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+        department:
+          type: string
+        level:
+          $ref: '#/components/schemas/RoleLevel'
+        status:
+          $ref: '#/components/schemas/RoleStatus'
+        created_at:
+          type: string
+          format: date-time
+
+    RoleDetail:
+      allOf:
+        - $ref: '#/components/schemas/Role'
+        - type: object
+          properties:
+            skills:
+              type: array
+              items:
+                $ref: '#/components/schemas/RoleSkill'
+            template:
+              $ref: '#/components/schemas/TemplateDetail'
+
+    RoleCreate:
+      type: object
+      required: [title, department, level]
+      properties:
+        title:
+          type: string
+        department:
+          type: string
+        level:
+          $ref: '#/components/schemas/RoleLevel'
+        template_id:
+          type: string
+          format: uuid
+          description: Attach existing template; omit to create blank template
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleSkillInput'
+
+    RoleUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        department:
+          type: string
+        level:
+          $ref: '#/components/schemas/RoleLevel'
+        status:
+          $ref: '#/components/schemas/RoleStatus'
+        template_id:
+          type: string
+          format: uuid
+
+    RoleSkill:
+      type: object
+      properties:
+        skill:
+          $ref: '#/components/schemas/Skill'
+        is_must_have:
+          type: boolean
+
+    RoleSkillInput:
+      type: object
+      required: [skill_id, is_must_have]
+      properties:
+        skill_id:
+          type: string
+          format: uuid
+        is_must_have:
+          type: boolean
+
+    # ── Template ──────────────────────────────────────────────
+    InterviewTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        role_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        total_stages:
+          type: integer
+        is_active:
+          type: boolean
+        cloned_from:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    TemplateDetail:
+      allOf:
+        - $ref: '#/components/schemas/InterviewTemplate'
+        - type: object
+          properties:
+            stages:
+              type: array
+              items:
+                $ref: '#/components/schemas/StageDetail'
+
+    TemplateCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        role_id:
+          type: string
+          format: uuid
+        clone_from:
+          type: string
+          format: uuid
+          description: Clone stages from this template ID
+
+    TemplateUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        is_active:
+          type: boolean
+
+    # ── Stage ─────────────────────────────────────────────────
+    Stage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        template_id:
+          type: string
+          format: uuid
+        order_index:
+          type: integer
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/StageType'
+        duration_mins:
+          type: integer
+        focus_area:
+          type: string
+          nullable: true
+        pass_score_threshold:
+          type: number
+          description: Minimum average score (1–5) required to pass this stage
+        min_evaluators:
+          type: integer
+          default: 1
+          description: Minimum number of panelists who must submit evaluations
+        panel_verdict_strategy:
+          $ref: '#/components/schemas/PanelVerdictStrategy'
+        stage_tool:
+          $ref: '#/components/schemas/StageTool'
+        scoring_rubric:
+          type: object
+          description: Free-form JSON describing how to score this stage
+
+    StageDetail:
+      allOf:
+        - $ref: '#/components/schemas/Stage'
+        - type: object
+          properties:
+            skills:
+              type: array
+              items:
+                $ref: '#/components/schemas/StageSkill'
+            question_count:
+              type: integer
+
+    StageSkill:
+      type: object
+      properties:
+        skill:
+          $ref: '#/components/schemas/Skill'
+        weight:
+          type: integer
+          description: Relative importance (1–10) of this skill in this stage
+
+    StageCreate:
+      type: object
+      required: [name, type, duration_mins, order_index]
+      properties:
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/StageType'
+        duration_mins:
+          type: integer
+        order_index:
+          type: integer
+        focus_area:
+          type: string
+        pass_score_threshold:
+          type: number
+          default: 3.5
+        min_evaluators:
+          type: integer
+          default: 1
+        panel_verdict_strategy:
+          $ref: '#/components/schemas/PanelVerdictStrategy'
+        scoring_rubric:
+          type: object
+        skill_ids:
+          type: array
+          items:
+            type: object
+            properties:
+              skill_id:
+                type: string
+                format: uuid
+              weight:
+                type: integer
+
+    StageUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        order_index:
+          type: integer
+        duration_mins:
+          type: integer
+        focus_area:
+          type: string
+        pass_score_threshold:
+          type: number
+        min_evaluators:
+          type: integer
+        panel_verdict_strategy:
+          $ref: '#/components/schemas/PanelVerdictStrategy'
+        scoring_rubric:
+          type: object
+
+    # ── Question ──────────────────────────────────────────────
+    Question:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        stage_id:
+          type: string
+          format: uuid
+        question:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/Difficulty'
+        category:
+          type: string
+        expected_signals:
+          type: array
+          items:
+            type: string
+          description: What a good answer should demonstrate
+        is_active:
+          type: boolean
+
+    QuestionCreate:
+      type: object
+      required: [question, difficulty, category]
+      properties:
+        question:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/Difficulty'
+        category:
+          type: string
+        expected_signals:
+          type: array
+          items:
+            type: string
+
+    QuestionUpdate:
+      type: object
+      properties:
+        question:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/Difficulty'
+        category:
+          type: string
+        expected_signals:
+          type: array
+          items:
+            type: string
+        is_active:
+          type: boolean
+
+    # ── Interviewer ───────────────────────────────────────────
+    Interviewer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        expertise_tags:
+          type: array
+          items:
+            type: string
+        role:
+          $ref: '#/components/schemas/InterviewerRole'
+        is_active:
+          type: boolean
+
+    InterviewerCreate:
+      type: object
+      required: [name, email, role]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        expertise_tags:
+          type: array
+          items:
+            type: string
+        role:
+          $ref: '#/components/schemas/InterviewerRole'
+
+    InterviewerUpdate:
+      type: object
+      properties:
+        expertise_tags:
+          type: array
+          items:
+            type: string
+        role:
+          $ref: '#/components/schemas/InterviewerRole'
+        is_active:
+          type: boolean
+
+    AvailabilityResult:
+      type: object
+      properties:
+        interviewer_id:
+          type: string
+          format: uuid
+        is_available:
+          type: boolean
+        booked_slots:
+          type: array
+          items:
+            type: object
+            properties:
+              from:
+                type: string
+                format: date-time
+              to:
+                type: string
+                format: date-time
+
+    InterviewerSuggestRequest:
+      type: object
+      required: [stage_id, scheduled_at, duration_mins]
+      properties:
+        stage_id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+        duration_mins:
+          type: integer
+        candidate_id:
+          type: string
+          format: uuid
+          description: Used to filter out interviewers who interviewed this candidate before
+
+    InterviewerSuggestion:
+      type: object
+      properties:
+        interviewer:
+          $ref: '#/components/schemas/Interviewer'
+        match_score:
+          type: number
+          description: Skill overlap score 0–1
+        has_conflict:
+          type: boolean
+        interviewed_candidate_before:
+          type: boolean
+
+    # ── Candidate ─────────────────────────────────────────────
+    Candidate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+          format: email
+        resume_url:
+          type: string
+          format: uri
+          nullable: true
+        profile:
+          type: object
+          description: Freeform additional profile data (LinkedIn, GitHub, etc.)
+        created_at:
+          type: string
+          format: date-time
+
+    CandidateCreate:
+      type: object
+      required: [full_name, email]
+      properties:
+        full_name:
+          type: string
+        email:
+          type: string
+          format: email
+        resume_url:
+          type: string
+          format: uri
+        profile:
+          type: object
+
+    CandidateUpdate:
+      type: object
+      properties:
+        full_name:
+          type: string
+        resume_url:
+          type: string
+          format: uri
+        profile:
+          type: object
+
+    # ── Application ───────────────────────────────────────────
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        candidate_id:
+          type: string
+          format: uuid
+        role_id:
+          type: string
+          format: uuid
+        template_snapshot_id:
+          type: string
+          format: uuid
+          description: Frozen template ID at time of application
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        current_stage_index:
+          type: integer
+        aggregate_score:
+          type: number
+          nullable: true
+        applied_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    ApplicationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            company_name:
+              type: string
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        current_stage_index:
+          type: integer
+        applied_at:
+          type: string
+          format: date-time
+
+    ApplicationDetail:
+      allOf:
+        - $ref: '#/components/schemas/Application'
+        - type: object
+          properties:
+            candidate:
+              $ref: '#/components/schemas/Candidate'
+            role:
+              $ref: '#/components/schemas/Role'
+            current_stage:
+              $ref: '#/components/schemas/Stage'
+            upcoming_session:
+              $ref: '#/components/schemas/InterviewSession'
+              nullable: true
+            documents:
+              type: array
+              items:
+                $ref: '#/components/schemas/ApplicationDocument'
+
+    ApplicationCreate:
+      type: object
+      required: [candidate_id, role_id]
+      properties:
+        candidate_id:
+          type: string
+          format: uuid
+        role_id:
+          type: string
+          format: uuid
+
+    RejectRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+        stage_reached:
+          type: integer
+
+    # ── Application Document ───────────────────────────────────
+    ApplicationDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        application_id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/DocumentType'
+        file_url:
+          type: string
+          format: uri
+        uploaded_at:
+          type: string
+          format: date-time
+
+    DocumentCreate:
+      type: object
+      required: [type, file_url]
+      properties:
+        type:
+          $ref: '#/components/schemas/DocumentType'
+        file_url:
+          type: string
+          format: uri
+
+    # ── Audit Log ─────────────────────────────────────────────
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        application_id:
+          type: string
+          format: uuid
+        changed_by:
+          type: string
+          format: uuid
+          description: Interviewer/system actor ID
+        field:
+          type: string
+        old_value:
+          type: string
+          nullable: true
+        new_value:
+          type: string
+        changed_at:
+          type: string
+          format: date-time
+
+    # ── Interview Session ──────────────────────────────────────
+    InterviewSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        application_id:
+          type: string
+          format: uuid
+        stage_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        scheduled_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        recording_url:
+          type: string
+          format: uri
+          nullable: true
+        meeting_url:
+          type: string
+          format: uri
+          nullable: true
+
+    SessionDetail:
+      allOf:
+        - $ref: '#/components/schemas/InterviewSession'
+        - type: object
+          properties:
+            stage:
+              $ref: '#/components/schemas/StageDetail'
+            panel:
+              type: array
+              items:
+                $ref: '#/components/schemas/SessionPanel'
+            assigned_questions:
+              type: array
+              items:
+                $ref: '#/components/schemas/Question'
+            evaluations:
+              type: array
+              items:
+                $ref: '#/components/schemas/Evaluation'
+
+    SessionCreate:
+      type: object
+      required: [scheduled_at]
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+        meeting_url:
+          type: string
+          format: uri
+        panel:
+          type: array
+          description: Interviewers to add to the panel
+          items:
+            type: object
+            required: [interviewer_id, role]
+            properties:
+              interviewer_id:
+                type: string
+                format: uuid
+              role:
+                $ref: '#/components/schemas/PanelRole'
+
+    # ── Session Panel ─────────────────────────────────────────
+    SessionPanel:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        interviewer:
+          $ref: '#/components/schemas/Interviewer'
+        role:
+          $ref: '#/components/schemas/PanelRole'
+        has_submitted:
+          type: boolean
+
+    PanelMemberAdd:
+      type: object
+      required: [interviewer_id, role]
+      properties:
+        interviewer_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/PanelRole'
+
+    # ── Evaluation ────────────────────────────────────────────
+    Evaluation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        question_id:
+          type: string
+          format: uuid
+        interviewer_id:
+          type: string
+          format: uuid
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        notes:
+          type: string
+          nullable: true
+        signals_observed:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+
+    EvaluationCreate:
+      type: object
+      required: [question_id, score]
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        notes:
+          type: string
+        signals_observed:
+          type: array
+          items:
+            type: string
+
+    EvaluationUpdate:
+      type: object
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        notes:
+          type: string
+        signals_observed:
+          type: array
+          items:
+            type: string
+
+    # ── Stage Decision ────────────────────────────────────────
+    StageDecision:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        interviewer_id:
+          type: string
+          format: uuid
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+        overall_notes:
+          type: string
+          nullable: true
+        is_override:
+          type: boolean
+        override_reason:
+          type: string
+          nullable: true
+        submitted_at:
+          type: string
+          format: date-time
+
+    StageDecisionCreate:
+      type: object
+      required: [verdict]
+      properties:
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+        overall_notes:
+          type: string
+
+    # ── Take-Home ─────────────────────────────────────────────
+    TakeHomeAssignment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        stage_id:
+          type: string
+          format: uuid
+        application_id:
+          type: string
+          format: uuid
+        instructions_url:
+          type: string
+          format: uri
+        submitted_url:
+          type: string
+          format: uri
+          nullable: true
+        deadline:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/TakeHomeStatus'
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    TakeHomeCreate:
+      type: object
+      required: [instructions_url, deadline]
+      properties:
+        instructions_url:
+          type: string
+          format: uri
+        deadline:
+          type: string
+          format: date-time
+
+    # ── Scorecard ─────────────────────────────────────────────
+    Scorecard:
+      type: object
+      properties:
+        application_id:
+          type: string
+          format: uuid
+        overall_score:
+          type: number
+          description: Weighted aggregate score across all completed stages (1–5)
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        stages_completed:
+          type: integer
+        stage_scores:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageScore'
+
+    StageScore:
+      type: object
+      properties:
+        stage_id:
+          type: string
+          format: uuid
+        stage_name:
+          type: string
+        stage_type:
+          $ref: '#/components/schemas/StageType'
+        average_score:
+          type: number
+        pass_threshold:
+          type: number
+        passed:
+          type: boolean
+        signal_coverage:
+          type: number
+          description: Fraction of expected signals observed (0–1)
+        missing_signals:
+          type: array
+          items:
+            type: string
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+          nullable: true
+
+    # ── Communication Log ──────────────────────────────────────
+    CommunicationLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        candidate_id:
+          type: string
+          format: uuid
+        application_id:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          $ref: '#/components/schemas/CommunicationType'
+        subject:
+          type: string
+        body:
+          type: string
+        status:
+          $ref: '#/components/schemas/CommunicationStatus'
+        sent_at:
+          type: string
+          format: date-time
+
+    CommunicationCreate:
+      type: object
+      required: [type, subject, body]
+      properties:
+        type:
+          $ref: '#/components/schemas/CommunicationType'
+        subject:
+          type: string
+        body:
+          type: string
+
+    # ── Code Editor Module ─────────────────────────────────────
+
+    TestCase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        question_id:
+          type: string
+          format: uuid
+        input:
+          type: string
+        expected_output:
+          type: string
+        is_hidden:
+          type: boolean
+        order_index:
+          type: integer
+
+    TestCaseCreate:
+      type: object
+      required: [input, expectedOutput, orderIndex]
+      properties:
+        input:
+          type: string
+        expectedOutput:
+          type: string
+        isHidden:
+          type: boolean
+          default: false
+        orderIndex:
+          type: integer
+          minimum: 0
+
+    TestCaseRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        test_case_id:
+          type: string
+          format: uuid
+        actual_output:
+          type: string
+          nullable: true
+        passed:
+          type: boolean
+        runtime_ms:
+          type: integer
+          nullable: true
+        memory_kb:
+          type: integer
+          nullable: true
+
+    CodeSubmission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        question_id:
+          type: string
+          format: uuid
+        candidate_id:
+          type: string
+          format: uuid
+        language:
+          $ref: '#/components/schemas/ProgrammingLanguage'
+        code:
+          type: string
+        status:
+          $ref: '#/components/schemas/CodeSubmissionStatus'
+        execution_result:
+          type: object
+          nullable: true
+          properties:
+            passed_cases:
+              type: integer
+            total_cases:
+              type: integer
+            runtime_ms:
+              type: integer
+        submitted_at:
+          type: string
+          format: date-time
+        executed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    CodeSubmissionDetail:
+      allOf:
+        - $ref: '#/components/schemas/CodeSubmission'
+        - type: object
+          properties:
+            test_runs:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/TestCaseRun'
+                  - type: object
+                    properties:
+                      test_case:
+                        $ref: '#/components/schemas/TestCase'
+
+    CodeSubmissionCreate:
+      type: object
+      required: [questionId, language, code]
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        language:
+          $ref: '#/components/schemas/ProgrammingLanguage'
+        code:
+          type: string
+          minLength: 1
+
+    WhiteboardSnapshot:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        canvas_data:
+          type: object
+          description: Excalidraw scene JSON (elements, appState)
+        saved_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ── Error Responses ───────────────────────────────────────
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          nullable: true
+
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOT_FOUND
+            message: Resource not found
+
+    Conflict:
+      description: Conflict — duplicate or state violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: CONFLICT
+            message: An active application already exists for this candidate and role
+
+    UnprocessableEntity:
+      description: Business rule violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            session_not_complete:
+              value:
+                code: SESSION_NOT_COMPLETE
+                message: Current stage session must be COMPLETED before advancing
+            score_below_threshold:
+              value:
+                code: SCORE_BELOW_THRESHOLD
+                message: Aggregate score 2.8 is below required threshold 3.5
+            missing_evaluations:
+              value:
+                code: MISSING_EVALUATIONS
+                message: 2 of 3 panelists have not submitted evaluations
+
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

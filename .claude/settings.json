@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx prisma:*)",
+      "Bash(timeout 3 npm run dev)",
+      "Bash(npm run:*)",
+      "Bash(ls -lh dist/services/interviewer* dist/routes/interviewers*)",
+      "Bash(npx tsc:*)",
+      "Bash(/home/kranthi/Projects/codegate/.migration-status:*)"
+    ]
+  }
+}
