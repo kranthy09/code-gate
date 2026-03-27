@@ -7,7 +7,7 @@ version: '3.9'
 # Assumes:
 # - RDS PostgreSQL (or external managed DB)
 # - ElastiCache Redis (or external managed cache)
-# - Judge0 Cloud or self-hosted Judge0
+# - Piston service (or external Piston API)
 # - Environment variables injected via .env.prod
 #
 # For AWS ECS, use CloudFormation / Terraform instead of docker-compose.
@@ -26,7 +26,7 @@ services:
       # Override container service names with external endpoints
       # DATABASE_URL: (from .env.prod)
       # REDIS_URL: (from .env.prod)
-      # JUDGE0_URL: (from .env.prod)
+      # PISTON_URL: (from .env.prod)
     ports:
       - "3000:3000"
     depends_on:

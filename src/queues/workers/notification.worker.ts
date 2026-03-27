@@ -160,7 +160,7 @@ async function processJob(job: Job) {
 }
 
 export const notificationWorker = new Worker(
-  'codegate:notifications',
+  'codegate-notifications',
   processJob,
   {
     connection,

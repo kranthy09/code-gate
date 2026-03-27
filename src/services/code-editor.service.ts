@@ -77,11 +77,11 @@ export const codeEditorService = {
     const testCases = await testCaseService.list(data.questionId, true) // include hidden
 
     if (testCases.length === 0) {
-      const result = await this.runOnJudge0(data.code, data.language, '')
+      const result = await this.runOnPiston(data.code, data.language, '')
       return prisma.codeSubmission.update({
         where: { id: submission.id },
         data: {
-          status:          this.mapStatus(result.status.id),
+          status:          result.is_compile_error ? 'COMPILE_ERROR' : this.mapStatus(result.exit_code),
           executionResult: result,
           executedAt:      new Date(),
         },
@@ -90,9 +90,28 @@ export const codeEditorService = {
 
     const runs: { passed: boolean; runtimeMs: number | null }[] = []
     let allPassed = true
+    let compileErrorStderr: string | null = null
 
     for (const tc of testCases) {
-      const result = await this.runOnJudge0(data.code, data.language, tc.input)
+      const result = await this.runOnPiston(data.code, data.language, tc.input)
+
+      if (result.is_compile_error) {
+        compileErrorStderr = result.stderr
+        allPassed = false
+        await prisma.testCaseRun.create({
+          data: {
+            submissionId: submission.id,
+            testCaseId:   tc.id,
+            actualOutput: result.stderr,
+            passed:       false,
+            runtimeMs:    null,
+            memoryKb:     null,
+          },
+        })
+        runs.push({ passed: false, runtimeMs: null })
+        break  // compile error is deterministic — no need to run remaining cases
+      }
+
       const passed = result.stdout?.trim() === tc.expectedOutput.trim()
       if (!passed) allPassed = false
 
@@ -102,8 +121,8 @@ export const codeEditorService = {
           testCaseId:   tc.id,
           actualOutput: result.stdout ?? result.stderr,
           passed,
-          runtimeMs:    result.time ? Math.round(result.time * 1000) : null,
-          memoryKb:     result.memory ?? null,
+          runtimeMs:    result.time > 0 ? Math.round(result.time) : null,
+          memoryKb:     null,
         },
       })
       runs.push(run)
@@ -113,12 +132,16 @@ export const codeEditorService = {
     return prisma.codeSubmission.update({
       where: { id: submission.id },
       data: {
-        status:          allPassed ? 'ACCEPTED' : 'WRONG_ANSWER',
-        executionResult: {
-          passed_cases: passedCount,
-          total_cases:  testCases.length,
-          runtime_ms:   Math.max(...runs.map((r) => r.runtimeMs ?? 0)),
-        },
+        status: compileErrorStderr != null
+          ? 'COMPILE_ERROR'
+          : allPassed ? 'ACCEPTED' : 'WRONG_ANSWER',
+        executionResult: compileErrorStderr != null
+          ? { stderr: compileErrorStderr }
+          : {
+              passed_cases: passedCount,
+              total_cases:  testCases.length,
+              runtime_ms:   Math.max(...runs.map((r) => r.runtimeMs ?? 0)),
+            },
         executedAt: new Date(),
       },
     })
@@ -141,44 +164,51 @@ export const codeEditorService = {
     return sub
   },
 
-  async runOnJudge0(code: string, lang: ProgrammingLanguage, stdin: string) {
+  async runOnPiston(code: string, lang: ProgrammingLanguage, stdin: string) {
     const pistonLang = PISTON_LANG[lang]
 
-    // Piston API: single request, immediate execution (no polling needed)
-    const res = await fetch(`${config.judge0Url}/api/v1/execute`, {
+    const startMs = Date.now()
+    const res = await fetch(`${config.pistonUrl}/api/v2/execute`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify({
         language: pistonLang,
-        source:   code,
+        version:  '*',
+        files:    [{ name: 'main', content: code }],
         stdin:    stdin,
         args:     [],
       }),
     })
+    const elapsedMs = Date.now() - startMs
 
-    if (!res.ok) throw Errors.UNPROCESSABLE('JUDGE0_ERROR', 'Code execution service unavailable')
+    if (!res.ok) throw Errors.UNPROCESSABLE('PISTON_ERROR', 'Code execution service unavailable')
 
     const result = await res.json() as any
 
-    // Map Piston response to Judge0-like format for compatibility
+    // Compile stage failed (Java, Go, C/C++, Rust, Kotlin, Swift)
+    if (result.compile != null && result.compile.code !== 0) {
+      return {
+        stdout:           '',
+        stderr:           result.compile.stderr ?? result.compile.output ?? '',
+        time:             elapsedMs,
+        exit_code:        result.compile.code ?? 1,
+        is_compile_error: true,
+      }
+    }
+
     return {
-      stdout:     result.run.stdout,
-      stderr:     result.run.stderr,
-      time:       result.run.runtime ?? 0,
-      memory:     null,
-      status:     { id: result.run.code === 0 ? 3 : 4 }, // 3 = accepted, 4 = wrong answer
-      exit_code:  result.run.code,
+      stdout:           result.run?.stdout ?? '',
+      stderr:           result.run?.stderr ?? '',
+      time:             elapsedMs,
+      exit_code:        result.run?.code ?? 1,
+      is_compile_error: false,
     }
   },
 
-  mapStatus(id: number): 'ACCEPTED' | 'WRONG_ANSWER' | 'RUNTIME_ERROR' | 'TIME_LIMIT' | 'COMPILE_ERROR' | 'PENDING' {
-    // Piston exit codes:
-    // 0 = successful execution
-    // 124 = timeout
-    // non-0 = error
-    if (id === 0)   return 'ACCEPTED'
-    if (id === 124) return 'TIME_LIMIT'
-    if (id > 0)     return 'RUNTIME_ERROR'
+  mapStatus(exitCode: number): 'ACCEPTED' | 'WRONG_ANSWER' | 'RUNTIME_ERROR' | 'TIME_LIMIT' | 'COMPILE_ERROR' | 'PENDING' {
+    if (exitCode === 0)   return 'ACCEPTED'
+    if (exitCode === 124) return 'TIME_LIMIT'
+    if (exitCode > 0)     return 'RUNTIME_ERROR'
     return 'WRONG_ANSWER'
   },
 }

@@ -7,6 +7,8 @@
 FROM node:20-alpine AS dependencies
 WORKDIR /app
 
+RUN apk add --no-cache openssl
+
 # Copy package files
 COPY package*.json ./
 COPY tsconfig.json ./
@@ -32,6 +34,8 @@ RUN npx prisma generate
 FROM node:20-alpine AS prod
 WORKDIR /app
 
+RUN apk add --no-cache openssl
+
 # Copy only production dependencies
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=dependencies /app/package*.json ./
@@ -51,7 +55,7 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
   CMD node -e "require('http').get('http://localhost:3000/health', (r) => { if (r.statusCode !== 200) throw new Error('Not healthy'); })"
 
 # Start server + notification worker
-CMD ["node", "dist/server.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
 
 # ── Stage 4: Development (with hot-reload & debugging) ────────────
 FROM dependencies AS dev
@@ -74,5 +78,6 @@ EXPOSE 3000 9229
 # Set NODE_ENV
 ENV NODE_ENV=development
 
-# Start with nodemon for hot-reload
-CMD ["nodemon", "--exec", "ts-node", "src/server.ts", "--watch", "src"]
+# Regenerate Prisma client at startup so the correct binary lands in the
+# mounted node_modules volume, then start with hot-reload
+CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && nodemon --exec ts-node src/server.ts --watch src"]

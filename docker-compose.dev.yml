@@ -14,7 +14,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
       - pgdata_dev:/var/lib/postgresql/data
     healthcheck:
@@ -30,7 +30,7 @@ services:
     image: redis:7-alpine
     container_name: codegate-redis
     ports:
-      - "6379:6379"
+      - "6380:6379"
     volumes:
       - redis_dev:/data
     healthcheck:
@@ -46,14 +46,29 @@ services:
     image: ghcr.io/engineer-man/piston:latest
     container_name: codegate-piston
     ports:
-      - "2000:2000"
-    environment:
-      LOG_LEVEL: info
+      - "2001:2000"
+    tmpfs:
+      - /piston:mode=777
+    privileged: true
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:2000/api/v1/languages"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD-SHELL", "sh -c 'kill -0 1'"]
+      interval: 30s
+      timeout: 10s
+      start_period: 5s
       retries: 3
+    networks:
+      - codegate-net
+
+  # ── Piston Runtime Initializer ────────────────────────────────────
+  piston-init:
+    image: curlimages/curl:latest
+    container_name: piston-init
+    depends_on:
+      piston:
+        condition: service_started
+    volumes:
+      - ./scripts/init-piston.sh:/init-piston.sh:ro
+    entrypoint: sh /init-piston.sh
     networks:
       - codegate-net
 
@@ -71,7 +86,7 @@ services:
       NODE_ENV: development
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/codegate
       REDIS_URL: redis://redis:6379
-      JUDGE0_URL: http://piston:2000
+      PISTON_URL: http://piston:2000
       JWT_SECRET: change-this-to-a-random-256bit-secret-before-production
       JWT_EXPIRES_IN: 8h
       PORT: 3000

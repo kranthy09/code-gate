@@ -93,7 +93,7 @@ export declare const codeEditorService: {
         submittedAt: Date;
         executedAt: Date | null;
     }, unknown> & {}>;
-    runOnJudge0(code: string, lang: ProgrammingLanguage, stdin: string): Promise<{
+    runOnPiston(code: string, lang: ProgrammingLanguage, stdin: string): Promise<{
         stdout: any;
         stderr: any;
         time: any;

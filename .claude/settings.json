@@ -6,7 +6,32 @@
       "Bash(npm run:*)",
       "Bash(ls -lh dist/services/interviewer* dist/routes/interviewers*)",
       "Bash(npx tsc:*)",
-      "Bash(/home/kranthi/Projects/codegate/.migration-status:*)"
+      "Bash(/home/kranthi/Projects/codegate/.migration-status:*)",
+      "Bash(docker compose:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker run:*)",
+      "Bash(docker volume:*)",
+      "Bash(docker exec:*)",
+      "Read(//home/kranthi/.claude/**)",
+      "Bash(curl -s http://localhost:2001/api/v1/languages)",
+      "Bash(curl -s http://localhost:2001/api/v1/)",
+      "Bash(curl -v http://localhost:2001/api/v1/languages)",
+      "Bash(curl -s http://localhost:2001/)",
+      "Bash(curl -s http://localhost:2001/packages)",
+      "Bash(curl -s http://localhost:2001/api/v1/runtimes)",
+      "Bash(curl -X POST http://localhost:2001/api/v1/execute -H 'Content-Type: application/json' -d '{\"\"\"\"language\"\"\"\":\"\"\"\"python3\"\"\"\",\"\"\"\"source\"\"\"\":\"\"\"\"print\\(42\\)\"\"\"\",\"\"\"\"stdin\"\"\"\":\"\"\"\"\"\"\"\"}')",
+      "Bash(curl -X POST http://localhost:2001/api/v1/execute -H 'Content-Type: application/json' -d '{\"\"language\"\":\"\"python3\"\",\"\"source\"\":\"\"print\\(42\\)\"\",\"\"stdin\"\":\"\"\"\"}')",
+      "Bash(curl -X POST http://localhost:2001/api/v1/execute -H 'Content-Type: application/json' -d '{\"\"\"\"language\"\"\"\":\"\"\"\"python3\"\"\"\",\"\"\"\"source\"\"\"\":\"\"\"\"print\\(42\\)\"\"\"\"}' 2)",
+      "Bash(1 -v)",
+      "Bash(curl -X POST http://localhost:2001/execute -H 'Content-Type: application/json' -d '{\"\"language\"\":\"\"python3\"\",\"\"source\"\":\"\"print\\(42\\)\"\"}')",
+      "Bash(for path:*)",
+      "Bash(do echo:*)",
+      "Bash(docker top:*)",
+      "Bash(curl -X POST http://localhost:2001/api/v1/execute -H 'Content-Type: application/json' -d '{\"\"\"\"language\"\"\"\":\"\"\"\"python3\"\"\"\",\"\"\"\"source\"\"\"\":\"\"\"\"print\\(42\\)\"\"\"\"}')",
+      "Bash(curl -s -X POST http://localhost:2001/api/v2/execute -H 'Content-Type: application/json' -d '{\"\"\"\"language\"\"\"\":\"\"\"\"python3\"\"\"\",\"\"\"\"version\"\"\"\":\"\"\"\"*\"\"\"\",\"\"\"\"files\"\"\"\":[{\"\"\"\"name\"\"\"\":\"\"\"\"main\"\"\"\",\"\"\"\"content\"\"\"\":\"\"\"\"print\\(42\\)\"\"\"\"}],\"\"\"\"stdin\"\"\"\":\"\"\"\"\"\"\"\"}')",
+      "Bash(curl -s http://localhost:2001/api/v2/runtimes)",
+      "Bash(chmod +x /home/kranthi/Projects/codegate/scripts/init-piston.sh)",
+      "Bash(curl -v http://localhost:2001/)"
     ]
   }
 }

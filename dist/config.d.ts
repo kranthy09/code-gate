@@ -4,7 +4,7 @@ export declare const config: {
     jwtExpiresIn: string;
     databaseUrl: string;
     redisUrl: string;
-    judge0Url: string;
+    pistonUrl: string;
     nodeEnv: string;
 };
 //# sourceMappingURL=config.d.ts.map

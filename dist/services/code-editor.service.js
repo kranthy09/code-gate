@@ -64,7 +64,7 @@ exports.codeEditorService = {
         });
         const testCases = await exports.testCaseService.list(data.questionId, true); // include hidden
         if (testCases.length === 0) {
-            const result = await this.runOnJudge0(data.code, data.language, '');
+            const result = await this.runOnPiston(data.code, data.language, '');
             return prisma_1.prisma.codeSubmission.update({
                 where: { id: submission.id },
                 data: {
@@ -77,7 +77,7 @@ exports.codeEditorService = {
         const runs = [];
         let allPassed = true;
         for (const tc of testCases) {
-            const result = await this.runOnJudge0(data.code, data.language, tc.input);
+            const result = await this.runOnPiston(data.code, data.language, tc.input);
             const passed = result.stdout?.trim() === tc.expectedOutput.trim();
             if (!passed)
                 allPassed = false;
@@ -123,30 +123,31 @@ exports.codeEditorService = {
             throw app_error_1.Errors.NOT_FOUND('Submission not found');
         return sub;
     },
-    async runOnJudge0(code, lang, stdin) {
+    async runOnPiston(code, lang, stdin) {
         const pistonLang = PISTON_LANG[lang];
-        // Piston API: single request, immediate execution (no polling needed)
-        const res = await fetch(`${config_1.config.judge0Url}/api/v1/execute`, {
+        // Piston v3 API (v2 endpoint): single request, immediate execution
+        const res = await fetch(`${config_1.config.pistonUrl}/api/v2/execute`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 language: pistonLang,
-                source: code,
+                version: '*', // Use latest version
+                files: [{ name: 'main', content: code }],
                 stdin: stdin,
                 args: [],
             }),
         });
         if (!res.ok)
-            throw app_error_1.Errors.UNPROCESSABLE('JUDGE0_ERROR', 'Code execution service unavailable');
+            throw app_error_1.Errors.UNPROCESSABLE('PISTON_ERROR', 'Code execution service unavailable');
         const result = await res.json();
-        // Map Piston response to Judge0-like format for compatibility
+        // Map Piston v2 response to internal format for compatibility
         return {
-            stdout: result.run.stdout,
-            stderr: result.run.stderr,
-            time: result.run.runtime ?? 0,
+            stdout: result.run?.stdout ?? '',
+            stderr: result.run?.stderr ?? '',
+            time: result.run?.runtime ?? 0,
             memory: null,
-            status: { id: result.run.code === 0 ? 3 : 4 }, // 3 = accepted, 4 = wrong answer
-            exit_code: result.run.code,
+            status: { id: result.run?.code === 0 ? 3 : 4 }, // 3 = accepted, 4 = wrong answer
+            exit_code: result.run?.code ?? 1,
         };
     },
     mapStatus(id) {

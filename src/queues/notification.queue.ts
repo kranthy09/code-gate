@@ -4,7 +4,7 @@ import { config } from '../config'
 
 export const connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null })
 
-export const notificationQueue = new Queue('codegate:notifications', {
+export const notificationQueue = new Queue('codegate-notifications', {
   connection,
   defaultJobOptions: {
     attempts: 3,
